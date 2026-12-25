@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Galley Fire VR Prototype | STCW Table A-VI/1-2 (FPFF)</title>
+  <!-- A-Frame 1.8.0 (free, open-source). For 100% offline use, download aframe.min.js into this folder and change src to "./aframe.min.js" -->
+  <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0f141a; color: #f1f5f9; }
+
+    /* Start / Intro Overlay */
+    .overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(11, 15, 22, 0.94); padding: 16px;
+    }
+    .overlay.hidden { display: none; }
+    .card {
+      max-width: 540px; width: 100%; background: #18202c;
+      border: 1px solid #334155; border-radius: 10px; padding: 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6); max-height: 92vh; overflow-y: auto;
+    }
+    .badge {
+      display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+      text-transform: uppercase; background: #991b1b; color: #fee2e2;
+      padding: 4px 8px; border-radius: 4px; margin-bottom: 10px;
+    }
+    h1 { font-size: 20px; margin: 0 0 8px 0; color: #f8fafc; line-height: 1.3; }
+    p { font-size: 13.5px; line-height: 1.5; color: #cbd5e1; margin: 0 0 10px 0; }
+    .note-box {
+      background: #10161f; border-left: 3px solid #64748b;
+      padding: 9px 12px; font-size: 12.2px; color: #cbd5e1; margin: 12px 0;
+      border-radius: 0 6px 6px 0; line-height: 1.45;
+    }
+    .note-box strong { color: #f1f5f9; }
+    label { display: block; font-size: 12px; color: #94a3b8; margin: 12px 0 4px; }
+    input[type="text"] {
+      width: 100%; padding: 9px 11px; border-radius: 6px; border: 1px solid #475569;
+      background: #0f141a; color: #f8fafc; font-size: 14px;
+    }
+    .btn {
+      display: inline-block; width: 100%; padding: 11px 14px; margin-top: 12px;
+      border: none; border-radius: 6px; font-size: 14px; font-weight: 600;
+      cursor: pointer; background: #dc2626; color: #fff; transition: background 0.15s;
+    }
+    .btn:hover { background: #b91c1c; }
+    .btn-secondary { background: #334155; color: #f1f5f9; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .btn-row .btn { margin-top: 0; }
+
+    /* Minimal Top HUD */
+    #hud-bar {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 500;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; gap: 8px; flex-wrap: wrap;
+    }
+    #hud-bar.hidden { display: none; }
+    .hud-pill {
+      pointer-events: auto; background: rgba(15, 20, 26, 0.86);
+      border: 1px solid #475569; color: #f1f5f9; border-radius: 6px;
+      padding: 6px 10px; font-size: 12px; font-weight: 600;
+    }
+    .hud-controls { display: flex; gap: 6px; pointer-events: auto; }
+    .hud-btn {
+      background: rgba(30, 41, 59, 0.9); border: 1px solid #475569;
+      color: #f1f5f9; border-radius: 6px; padding: 6px 10px;
+      font-size: 12px; cursor: pointer; font-weight: 600;
+    }
+    .hud-btn.active { background: #0f766e; border-color: #14b8a6; }
+
+    /* End Summary Pre */
+    #summary-text {
+      width: 100%; background: #0b0f16; border: 1px solid #334155; color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; padding: 10px; border-radius: 6px; white-space: pre-wrap;
+      max-height: 240px; overflow-y: auto; line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- INTRO / DISCLAIMER OVERLAY -->
+  <div id="start-overlay" class="overlay">
+    <div class="card">
+      <span class="badge">STCW Table A-VI/1-2 &bull; FPFF</span>
+      <h1>Galley Fire Discovery &amp; Initial Response</h1>
+      <p>Interactive mobile-accessible prototype (5 short decision scenes, ~5&ndash;8 min) testing hazard recognition, alarm/reporting sequence, agent selection, escalation, and muster follow-through.</p>
+
+      <div class="note-box">
+        <strong>Ship-Specific Disclaimer:</strong> This prototype follows baseline STCW/SOLAS principles. Onboard a vessel, always follow the ship&rsquo;s <strong>Muster List</strong> and <strong>Fire Control Plan</strong>.<br><br>
+        <strong>Fire-Class Labels:</strong> Cooking oils &amp; fats = <strong>Class F (ISO 3941)</strong> / <strong>Class K (NFPA 10)</strong>. Note that Class C means flammable gases (ISO) vs. energized electrical equipment (NFPA).<br><br>
+        <strong>Comfort &amp; Safety:</strong> Stop immediately if you feel dizziness, eye strain, or nausea.
+      </div>
+
+      <label for="pid-input">Participant Code (optional, stored locally in memory only &mdash; no network uploads)</label>
+      <input id="pid-input" type="text" placeholder="e.g., P1" maxlength="16" />
+
+      <button id="start-btn" class="btn">Start Scenario (Enable Audio &amp; Enter)</button>
+      <p style="font-size:11.5px; color:#94a3b8; margin-top:10px; margin-bottom:0;">
+        Drag or tilt phone to look around the galley. Tap choices directly, or tap the <strong>VR</strong> icon (bottom-right) for Google Cardboard split-screen + 1.6s gaze selection.
+      </p>
+    </div>
+  </div>
+
+  <!-- COMPACT TOP HUD -->
+  <div id="hud-bar" class="hidden">
+    <div id="hud-stage" class="hud-pill">Scene 1 / 5 &bull; Discovery</div>
+    <div class="hud-controls">
+      <button id="gaze-btn" class="hud-btn" title="Toggle hands-free Cardboard gaze reticle">Gaze: OFF</button>
+      <button id="mute-btn" class="hud-btn">Audio: ON</button>
+      <button id="restart-hud-btn" class="hud-btn">Restart</button>
+    </div>
+  </div>
+
+  <!-- DEBRIEF / END OVERLAY -->
+  <div id="end-overlay" class="overlay hidden">
+    <div class="card">
+      <span class="badge" style="background:#0f766e; color:#ccfbf1;">Scenario Complete</span>
+      <h1>Debrief Summary</h1>
+      <p>Share or record this local-only log before starting the post-VR qualitative interview. Zero data is transmitted externally.</p>
+      <div id="summary-text"></div>
+      <div class="btn-row">
+        <button id="copy-btn" class="btn btn-secondary">Copy Summary</button>
+        <button id="restart-end-btn" class="btn">Restart Scenario</button>
+      </div>
+      <p id="copy-status" style="font-size:12px; color:#34d399; margin-top:8px; min-height:16px;"></p>
+    </div>
+  </div>
+
+  <!-- A-FRAME 1.8.0 SCENE -->
+  <a-scene
+    id="vr-scene"
+    vr-mode-ui="enabled: true"
+    device-orientation-permission-ui="enabled: true"
+    renderer="antialias: true; colorManagement: true"
+    background="color: #0e1319">
+
+    <!-- Optional 360 Equirectangular Photo Sky (active only when CONFIG.USE_360_PHOTOS = true) -->
+    <a-sky id="pano-sky" visible="false" rotation="0 -90 0" color="#ffffff"></a-sky>
+
+    <!-- Base Lighting -->
+    <a-light type="ambient" color="#cbd5e1" intensity="0.72"></a-light>
+    <a-light type="directional" color="#fff7ed" intensity="0.55" position="1 4 2"></a-light>
+
+    <!-- Mouse / Touch Raycaster (non-VR direct tap) -->
+    <a-entity id="mouse-cursor" cursor="rayOrigin: mouse; fuse: false" raycaster="objects: .clickable; far: 20"></a-entity>
+
+    <!-- Camera Rig + Cardboard Gaze Reticle -->
+    <a-entity id="rig" position="0 0 0">
+      <a-camera id="main-cam" position="0 1.6 0" look-controls="enabled: true" wasd-controls="enabled: false">
+        <a-entity
+          id="gaze-reticle"
+          visible="false"
+          position="0 0 -1.2"
+          geometry="primitive: ring; radiusInner: 0.017; radiusOuter: 0.029"
+          material="color: #f59e0b; shader: flat; opacity: 0.92"
+          cursor="fuse: true; fuseTimeout: 1600; rayOrigin: entity"
+          raycaster="objects: .disabled-gaze; far: 15"
+          animation__fusing="property: scale; from: 1 1 1; to: 0.55 0.55 0.55; dur: 1600; easing: linear; startEvents: fusing"
+          animation__leave="property: scale; to: 1 1 1; dur: 140; startEvents: mouseleave"
+          animation__click="property: scale; to: 1 1 1; dur: 120; startEvents: click">
+        </a-entity>
+      </a-camera>
+    </a-entity>
+
+    <!-- ===========================================================
+         ENVIRONMENT A: PROCEDURAL 3D SHIPBOARD GALLEY (Scenes 1-4)
+         =========================================================== -->
+    <a-entity id="env-galley" visible="true">
+      <!-- Deck & Bulkheads -->
+      <a-plane position="0 0 -1" rotation="-90 0 0" width="8" height="8" color="#262c34"></a-plane>
+      <a-plane position="0 3.3 -1" rotation="90 0 0" width="8" height="8" color="#333b46"></a-plane>
+      <!-- Front bulkhead -->
+      <a-plane position="0 1.65 -4.6" width="8" height="3.3" color="#646d79"></a-plane>
+      <a-plane position="0 0.55 -4.58" width="8" height="1.1" color="#3b434f"></a-plane>
+      <!-- Back bulkhead -->
+      <a-plane position="0 1.65 2.6" rotation="0 180 0" width="8" height="3.3" color="#58616c"></a-plane>
+      <!-- Left bulkhead -->
+      <a-plane position="-3.8 1.65 -1" rotation="0 90 0" width="8" height="3.3" color="#5c6571"></a-plane>
+      <a-plane position="-3.78 0.55 -1" rotation="0 90 0" width="8" height="1.1" color="#3b434f"></a-plane>
+      <!-- Right bulkhead -->
+      <a-plane position="3.8 1.65 -1" rotation="0 -90 0" width="8" height="3.3" color="#5c6571"></a-plane>
+      <a-plane position="3.78 0.55 -1" rotation="0 -90 0" width="8" height="1.1" color="#3b434f"></a-plane>
+
+      <!-- Overhead Galley Strip Light -->
+      <a-box position="0 3.24 -2.2" width="1.8" height="0.06" depth="0.22" color="#e2e8f0" material="shader: flat"></a-box>
+
+      <!-- Left-Front: Stainless Counter, Deep-Fat Fryer, Electrical Outlet, Range Hood -->
+      <a-entity position="-2.25 0 -3.75">
+        <a-box position="0 0.45 0" width="1.85" height="0.9" depth="0.9" color="#71717a"></a-box>
+        <a-box position="0 0.92 0" width="1.9" height="0.06" depth="0.95" color="#a1a1aa"></a-box>
+        <!-- Deep-fat fryer vat -->
+        <a-box position="0 1.0 0" width="0.72" height="0.18" depth="0.62" color="#52525b"></a-box>
+        <a-plane position="0 1.095 0" rotation="-90 0 0" width="0.58" height="0.48" color="#7c2d12" material="shader: flat"></a-plane>
+        <!-- Exhaust Hood -->
+        <a-box position="0 2.55 0" width="1.8" height="0.35" depth="0.9" color="#94a3b8"></a-box>
+        <a-box position="0 2.95 -0.15" width="0.55" height="0.7" depth="0.45" color="#64748b"></a-box>
+        <!-- Electrical Outlet beside fryer -->
+        <a-box position="0.72 1.35 -0.78" width="0.26" height="0.2" depth="0.05" color="#e2e8f0"></a-box>
+        <a-text value="220V" position="0.72 1.52 -0.75" align="center" anchor="center" color="#fef08a" width="1.3"></a-text>
+
+        <!-- Animated Fire & Smoke -->
+        <a-entity id="fire-group" position="0 1.12 0">
+          <a-light id="fire-light" type="point" color="#ff7a18" intensity="1.6" distance="7" position="0 0.5 0.3"></a-light>
+          <a-cone id="flame1" position="0 0.36 0" radius-bottom="0.26" radius-top="0.02" height="0.72" color="#ea580c" material="shader: flat; opacity: 0.9"></a-cone>
+          <a-cone id="flame2" position="-0.14 0.28 0.08" radius-bottom="0.18" radius-top="0.02" height="0.56" color="#f59e0b" material="shader: flat; opacity: 0.92"></a-cone>
+          <a-cone id="flame3" position="0.14 0.30 -0.05" radius-bottom="0.19" radius-top="0.02" height="0.58" color="#facc15" material="shader: flat; opacity: 0.88"></a-cone>
+          <!-- Rising smoke puffs -->
+          <a-sphere id="smoke1" position="0 0.85 0" radius="0.26" color="#27272a" material="shader: flat; transparent: true; opacity: 0.58"></a-sphere>
+          <a-sphere id="smoke2" position="0.18 1.15 -0.1" radius="0.32" color="#18181b" material="shader: flat; transparent: true; opacity: 0.5"></a-sphere>
+          <a-sphere id="smoke3" position="-0.16 1.38 0.05" radius="0.36" color="#27272a" material="shader: flat; transparent: true; opacity: 0.45"></a-sphere>
+        </a-entity>
+      </a-entity>
+
+      <!-- Heavy Escalation Smoke Layer (Scene 4 only) -->
+      <a-entity id="heavy-smoke" visible="false">
+        <a-box position="0 2.75 -2.1" width="7.8" height="1.15" depth="6.5" color="#0f1115" material="shader: flat; transparent: true; opacity: 0.72"></a-box>
+        <a-sphere position="-2.0 1.95 -3.1" radius="0.95" color="#18181b" material="shader: flat; transparent: true; opacity: 0.65"></a-sphere>
+        <a-sphere position="-1.1 2.15 -3.5" radius="0.85" color="#27272a" material="shader: flat; transparent: true; opacity: 0.6"></a-sphere>
+      </a-entity>
+
+      <!-- Right-Front: Exit Doorway, Red Manual Call Point (MCP), Fire Station Sign -->
+      <a-entity position="2.35 0 -4.52">
+        <!-- Doorframe & Door -->
+        <a-box position="0 1.05 0" width="1.05" height="2.1" depth="0.08" color="#334155"></a-box>
+        <a-box position="0 1.05 0.03" width="0.92" height="2.0" depth="0.04" color="#475569"></a-box>
+        <a-sphere position="-0.32 1.0 0.08" radius="0.04" color="#e2e8f0"></a-sphere>
+        <!-- Green IMO-style EXIT sign -->
+        <a-plane position="0 2.28 0.06" width="0.72" height="0.24" color="#15803d" material="shader: flat"></a-plane>
+        <a-text value="EXIT ->" position="0 2.28 0.07" align="center" anchor="center" color="#ffffff" width="1.9"></a-text>
+
+        <!-- Red Manual Call Point (MCP) -->
+        <a-box position="-0.78 1.4 0.06" width="0.24" height="0.26" depth="0.06" color="#dc2626"></a-box>
+        <a-plane position="-0.78 1.4 0.095" width="0.12" height="0.12" color="#f8fafc" material="shader: flat"></a-plane>
+        <a-text value="FIRE MCP" position="-0.78 1.63 0.07" align="center" anchor="center" color="#fca5a5" width="1.45"></a-text>
+      </a-entity>
+
+      <!-- Left Wall: Bulkhead Intercom Phone -->
+      <a-entity position="-3.72 1.38 -2.1" rotation="0 90 0">
+        <a-box width="0.26" height="0.38" depth="0.1" color="#eab308"></a-box>
+        <a-box position="0 0 0.07" width="0.1" height="0.24" depth="0.05" color="#0f172a"></a-box>
+        <a-text value="BRIDGE\nINTERCOM" position="0 0.34 0.06" align="center" anchor="center" color="#fde047" width="1.45"></a-text>
+      </a-entity>
+
+      <!-- Right Wall: Extinguisher & Fire Blanket Station -->
+      <a-entity position="3.62 0 -2.4" rotation="0 -90 0">
+        <a-plane position="0 1.45 0" width="2.1" height="0.3" color="#991b1b" material="shader: flat"></a-plane>
+        <a-text value="EXTINGUISHERS & FIRE BLANKET" position="0 1.45 0.02" align="center" anchor="center" color="#ffffff" width="2.1"></a-text>
+        <!-- Water (Red) -->
+        <a-cylinder position="-0.78 0.55 0.14" radius="0.09" height="0.55" color="#dc2626"></a-cylinder>
+        <a-text value="WATER\n(A)" position="-0.78 0.96 0.14" align="center" anchor="center" color="#fecaca" width="1.15"></a-text>
+        <!-- Wet Chemical (Red/Cream) -->
+        <a-cylinder position="-0.32 0.55 0.14" radius="0.09" height="0.55" color="#dc2626"></a-cylinder>
+        <a-cylinder position="-0.32 0.66 0.142" radius="0.092" height="0.14" color="#fef3c7"></a-cylinder>
+        <a-text value="WET CHEM\n(F / K)" position="-0.32 0.96 0.14" align="center" anchor="center" color="#fef3c7" width="1.15"></a-text>
+        <!-- CO2 (Red/Black) -->
+        <a-cylinder position="0.14 0.55 0.14" radius="0.085" height="0.6" color="#dc2626"></a-cylinder>
+        <a-cylinder position="0.14 0.68 0.142" radius="0.087" height="0.14" color="#09090b"></a-cylinder>
+        <a-text value="CO2" position="0.14 0.96 0.14" align="center" anchor="center" color="#e2e8f0" width="1.15"></a-text>
+        <!-- Dry Powder (Red/Blue) -->
+        <a-cylinder position="0.56 0.55 0.14" radius="0.09" height="0.55" color="#dc2626"></a-cylinder>
+        <a-cylinder position="0.56 0.66 0.142" radius="0.092" height="0.14" color="#2563eb"></a-cylinder>
+        <a-text value="POWDER\n(ABC)" position="0.56 0.96 0.14" align="center" anchor="center" color="#bfdbfe" width="1.15"></a-text>
+        <!-- Fire Blanket Box -->
+        <a-box position="0.96 0.95 0.08" width="0.24" height="0.34" depth="0.06" color="#b91c1c"></a-box>
+        <a-text value="BLANKET" position="0.96 1.2 0.08" align="center" anchor="center" color="#ffffff" width="1.0"></a-text>
+      </a-entity>
+    </a-entity>
+
+    <!-- ===========================================================
+         ENVIRONMENT B: SHIPBOARD CORRIDOR & MUSTER (Scene 5)
+         =========================================================== -->
+    <a-entity id="env-corridor" visible="false">
+      <a-plane position="0 0 -2.5" rotation="-90 0 0" width="3.4" height="10" color="#272f38"></a-plane>
+      <a-plane position="0 3.0 -2.5" rotation="90 0 0" width="3.4" height="10" color="#333c48"></a-plane>
+      <a-plane position="-1.7 1.5 -2.5" rotation="0 90 0" width="10" height="3.0" color="#5b6470"></a-plane>
+      <a-plane position="1.7 1.5 -2.5" rotation="0 -90 0" width="10" height="3.0" color="#5b6470"></a-plane>
+      <a-plane position="0 1.5 -7.5" width="3.4" height="3.0" color="#475569"></a-plane>
+      <a-plane position="0 1.5 2.5" rotation="0 180 0" width="3.4" height="3.0" color="#475569"></a-plane>
+
+      <!-- Closed Galley Door on Left with faint smoke seeping underneath -->
+      <a-box position="-1.66 1.05 -2.2" rotation="0 90 0" width="0.95" height="2.1" depth="0.06" color="#334155"></a-box>
+      <a-text value="GALLEY\n(DOOR CLOSED)" position="-1.62 2.26 -2.2" rotation="0 90 0" align="center" anchor="center" color="#fca5a5" width="1.65"></a-text>
+      <a-box position="-1.55 0.05 -2.2" width="0.18" height="0.08" depth="0.85" color="#1e293b" material="shader: flat; transparent: true; opacity: 0.72"></a-box>
+
+      <!-- Far Bulkhead Muster Station Sign -->
+      <a-plane position="0 2.52 -7.42" width="2.4" height="0.45" color="#15803d" material="shader: flat"></a-plane>
+      <a-text value="MUSTER STATION -> ESCAPE ROUTE" position="0 2.52 -7.4" align="center" anchor="center" color="#ffffff" width="2.7"></a-text>
+      <!-- Escape arrows along right wall -->
+      <a-plane position="1.64 1.8 -3.6" rotation="0 -90 0" width="0.9" height="0.28" color="#15803d" material="shader: flat"></a-plane>
+      <a-text value="EXIT -->" position="1.62 1.8 -3.6" rotation="0 -90 0" align="center" anchor="center" color="#ffffff" width="1.65"></a-text>
+    </a-entity>
+
+    <!-- Flashing Emergency Beacon (visible in Scenes 4 & 5) -->
+    <a-entity id="strobe-rig" visible="false" position="0 2.9 -2.5">
+      <a-sphere id="strobe-bulb" radius="0.12" color="#ef4444" material="shader: flat"></a-sphere>
+      <a-light id="strobe-light" type="point" color="#ef4444" intensity="1.4" distance="10"></a-light>
+    </a-entity>
+
+    <!-- ===========================================================
+         FLOATING INTERACTIVE DECISION PANEL (Straight Ahead)
+         =========================================================== -->
+    <a-entity id="ui-panel" position="0 1.68 -2.45" visible="false">
+      <!-- Border & Background -->
+      <a-plane position="0 0 -0.02" width="2.52" height="1.64" color="#475569" material="shader: flat"></a-plane>
+      <a-plane position="0 0 -0.01" width="2.46" height="1.58" color="#111827" material="shader: flat; opacity: 0.94"></a-plane>
+      <!-- Dynamic Content Mount -->
+      <a-entity id="ui-dynamic"></a-entity>
+    </a-entity>
+
+  </a-scene>
+
+  <script>
+    /* =====================================================================
+       CONFIGURATION -- Flip USE_360_PHOTOS to true once you shoot real
+       360 equirectangular JPEGs of AIMS pantry/lab & corridor!
+       ===================================================================== */
+    const CONFIG = {
+      USE_360_PHOTOS: false,
+      PHOTOS: {
+        1: 'assets/scene1_galley_discovery.jpg',
+        2: 'assets/scene2_galley_intercom.jpg',
+        3: 'assets/scene3_galley_extinguishers.jpg',
+        4: 'assets/scene4_galley_escalation.jpg',
+        5: 'assets/scene5_corridor_muster.jpg'
+      },
+      USE_CUSTOM_ALARM_MP3: false,
+      CUSTOM_ALARM_MP3: 'assets/general_alarm.mp3'
+    };
+
+    /* =====================================================================
+       STCW TABLE A-VI/1-2 (FPFF) 5-NODE SCENARIO DATA
+       (Plain ASCII only inside A-Frame <a-text> for crisp font rendering)
+       ===================================================================== */
+    const SCENES = {
+      1: {
+        label: 'Scene 1 / 5  |  Discovery',
+        hud: 'Scene 1 / 5 - Discovery',
+        env: 'galley',
+        prompt: 'Smoke and flames flare from the deep-fat fryer beside a 220V outlet. Look left (fire) and right (exit/MCP). What is your FIRST action?',
+        layout: 'stack',
+        options: [
+          {
+            id: 'mcp',
+            text: 'A. Shout "Fire!" and press the Manual Call Point (MCP)',
+            correct: true,
+            feedback: 'Correct. Under accepted FPFF first-response practice, raise the alarm and alert others immediately BEFORE fighting the fire. SOLAS II-2/7.7 places MCPs at exits and along corridors.'
+          },
+          {
+            id: 'silent_ext',
+            text: 'B. Quietly grab an extinguisher without raising the alarm',
+            correct: false,
+            feedback: 'Unsafe. Never fight a fire unannounced or alone. If flames flare up, the Bridge stays unaware and your escape can be cut off before backup arrives.'
+          },
+          {
+            id: 'water_oil',
+            text: 'C. Throw water onto the burning oil pan right away',
+            correct: false,
+            feedback: 'Critical hazard! Water sinks under hot oil, flashes to steam, and violently erupts burning oil across the galley (boil-over) -- plus shock risk near the 220V outlet.'
+          }
+        ]
+      },
+      2: {
+        label: 'Scene 2 / 5  |  Bridge Report (SMCP)',
+        hud: 'Scene 2 / 5 - Bridge Report',
+        env: 'galley',
+        prompt: 'Alarm raised! You pick up the bulkhead intercom (left wall) to report to the Bridge. Which report follows IMO SMCP structure?',
+        layout: 'stack',
+        options: [
+          {
+            id: 'panic',
+            text: 'A. "Emergency! There is a fire down here! Send help fast!"',
+            correct: false,
+            feedback: 'Incomplete. Without exact location, fuel type, and occupancy status, the Bridge cannot dispatch the right team or isolate ventilation/power safely.'
+          },
+          {
+            id: 'smcp',
+            text: 'B. "Bridge, galley. Fire in deep-fat fryer (oil). No one trapped."',
+            correct: true,
+            feedback: 'Correct. A clear IMO SMCP-style fire report gives three essentials: exact location (galley), what is burning (cooking oil), and whether anyone is inside/trapped.'
+          },
+          {
+            id: 'leave',
+            text: 'C. Hang up without speaking and search the mess room',
+            correct: false,
+            feedback: 'Unsafe. Always deliver clear verbal information to the Bridge/OOW right away so the fire party and emergency shutoffs are mobilized immediately.'
+          }
+        ]
+      },
+      3: {
+        label: 'Scene 3 / 5  |  Agent Selection (ISO F / NFPA K)',
+        hud: 'Scene 3 / 5 - Extinguisher',
+        env: 'galley',
+        prompt: 'Fire is still small and your exit path stays clear behind you. Which agent fits burning cooking oil (Class F / K)?',
+        layout: 'grid',
+        options: [
+          {
+            id: 'wet_chem',
+            text: 'A. Wet Chemical\n(F / K) or Blanket',
+            correct: true,
+            feedback: 'Correct. Wet Chemical cools oil and forms a soapy blanket sealing vapors (saponification), or smother a small pan with a fire blanket. Keep your exit at your back!'
+          },
+          {
+            id: 'water_ext',
+            text: 'B. Water\nExtinguisher (A)',
+            correct: false,
+            feedback: 'Dangerous on Class F/K! Water causes explosive oil boil-over and creates electrical shock hazards near energized galley outlets.'
+          },
+          {
+            id: 'co2',
+            text: 'C. CO2\nExtinguisher',
+            correct: false,
+            feedback: 'Poor galley oil choice. CO2 does not cool hot oil (re-ignition risk) and poses oxygen-depletion risk in enclosed spaces (SOLAS bars portable CO2 in accommodation).'
+          },
+          {
+            id: 'powder',
+            text: 'D. Dry Powder\n(ABC)',
+            correct: false,
+            feedback: 'Not preferred here. Dry powder poorly cools deep-fat oil (re-flash risk) and leaves corrosive residue damaging electrical contacts. Use Wet Chemical (F/K) or a blanket.'
+          }
+        ]
+      },
+      4: {
+        label: 'Scene 4 / 5  |  Escalation & Containment',
+        hud: 'Scene 4 / 5 - Escalation',
+        env: 'galley_heavy',
+        prompt: 'Dense smoke lowers overhead and flames spread to the exhaust hood -- beyond first-aid firefighting. What should you do?',
+        layout: 'stack',
+        options: [
+          {
+            id: 'keep_spraying',
+            text: 'A. Stay inside and keep spraying until empty',
+            correct: false,
+            feedback: 'Unsafe. Fighting beyond safe limits without SCBA risks toxic smoke inhalation, zero visibility, and entrapment. Recognize when to withdraw.'
+          },
+          {
+            id: 'retreat_close',
+            text: 'B. Stop, stay low, retreat out, close the door behind you',
+            correct: true,
+            feedback: 'Correct. Closing the door starves the fire of oxygen and contains smoke/heat. Use an EEBD if smoke blocks escape, and never re-open a hot closed door without a charged hose ready.'
+          },
+          {
+            id: 'prop_open',
+            text: 'C. Run out and prop the door wide open to vent smoke',
+            correct: false,
+            feedback: 'Dangerous! An open door feeds fresh oxygen to the fire and spreads lethal smoke and heat into accommodation corridors and stairways.'
+          }
+        ]
+      },
+      5: {
+        label: 'Scene 5 / 5  |  Alarm Signal & Muster',
+        hud: 'Scene 5 / 5 - Muster Signal',
+        env: 'corridor',
+        hasAlarmReplay: true,
+        prompt: 'Listen: 7 short blasts + 1 long blast, plus PA location announcement. What does this SOLAS signal require?',
+        layout: 'stack',
+        options: [
+          {
+            id: 'jump_boat',
+            text: 'A. Abandon ship immediately -- run straight to lifeboats',
+            correct: false,
+            feedback: 'Incorrect. There is NO dedicated SOLAS bell/whistle signal for Abandon Ship. Abandonment is ordered strictly by the Master\'s verbal command.'
+          },
+          {
+            id: 'general_muster',
+            text: 'B. General Emergency Alarm: dress, lifejacket, proceed to muster',
+            correct: true,
+            feedback: 'Correct. 7+ short blasts + 1 long blast is the General Emergency Alarm. Dress warmly, take your lifejacket, follow marked escape routes, and report for roll call. (Ship fire bells vary by Muster List.)'
+          },
+          {
+            id: 'valuables',
+            text: 'C. Return to cabin for valuables or re-check inside galley',
+            correct: false,
+            feedback: 'Unsafe. Never re-enter a fire zone or delay muster for belongings. Follow escape arrows straight to your assigned muster station.'
+          }
+        ]
+      }
+    };
+
+    /* =====================================================================
+       STATE & DOM REFERENCES
+       ===================================================================== */
+    const state = {
+      pid: 'Anonymous',
+      currentScene: 0,
+      startTime: 0,
+      attempts: {},
+      wrongChoices: {},
+      firstTry: {}
+    };
+    let inVrMode = false;
+    let manualGazeMode = false;
+    let isMuted = false;
+    let locked = false;
+
+    const vrScene = document.getElementById('vr-scene');
+    const startOverlay = document.getElementById('start-overlay');
+    const endOverlay = document.getElementById('end-overlay');
+    const hudBar = document.getElementById('hud-bar');
+    const hudStage = document.getElementById('hud-stage');
+    const gazeBtn = document.getElementById('gaze-btn');
+    const muteBtn = document.getElementById('mute-btn');
+    const uiPanel = document.getElementById('ui-panel');
+    const uiDynamic = document.getElementById('ui-dynamic');
+    const gazeReticle = document.getElementById('gaze-reticle');
+    const mouseCursor = document.getElementById('mouse-cursor');
+    const panoSky = document.getElementById('pano-sky');
+    const envGalley = document.getElementById('env-galley');
+    const envCorridor = document.getElementById('env-corridor');
+    const heavySmoke = document.getElementById('heavy-smoke');
+    const strobeRig = document.getElementById('strobe-rig');
+    const strobeBulb = document.getElementById('strobe-bulb');
+    const strobeLight = document.getElementById('strobe-light');
+
+    /* =====================================================================
+       ZERO-COST WEB AUDIO SYNTHESIS (Fire, Chimes, 7 Short + 1 Long Alarm)
+       ===================================================================== */
+    let audioCtx = null;
+    let fireNode = null;
+    let fireGain = null;
+    let alarmNodes = [];
+    let alarmTimer = null;
+    let customAlarmEl = null;
+
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) { /* Audio gracefully disabled if blocked */ }
+    }
+
+    function startFireSound() {
+      if (!audioCtx || fireNode) return;
+      try {
+        const bufferSize = audioCtx.sampleRate * 2;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * (Math.random() > 0.992 ? 0.9 : 0.25);
+        }
+        fireNode = audioCtx.createBufferSource();
+        fireNode.buffer = buffer;
+        fireNode.loop = true;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 620;
+        filter.Q.value = 0.7;
+
+        fireGain = audioCtx.createGain();
+        fireGain.gain.value = isMuted ? 0 : 0.055;
+
+        fireNode.connect(filter);
+        filter.connect(fireGain);
+        fireGain.connect(audioCtx.destination);
+        fireNode.start();
+      } catch (e) {}
+    }
+
+    function stopFireSound() {
+      try {
+        if (fireNode) { fireNode.stop(); fireNode.disconnect(); }
+      } catch (e) {}
+      fireNode = null;
+      fireGain = null;
+    }
+
+    function playFeedbackTone(isCorrect) {
+      if (!audioCtx || isMuted) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = isCorrect ? 'sine' : 'triangle';
+        if (isCorrect) {
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.12);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.11, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.36);
+        } else {
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.setValueAtTime(175, now + 0.13);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.12, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.34);
+        }
+      } catch (e) {}
+    }
+
+    function stopGeneralAlarm() {
+      if (alarmTimer) { clearTimeout(alarmTimer); alarmTimer = null; }
+      alarmNodes.forEach(n => { try { n.stop(); n.disconnect(); } catch (e) {} });
+      alarmNodes = [];
+      if (customAlarmEl) {
+        try { customAlarmEl.pause(); customAlarmEl.currentTime = 0; } catch (e) {}
+      }
+    }
+
+    function playGeneralAlarm() {
+      stopGeneralAlarm();
+      if (isMuted) return;
+
+      if (CONFIG.USE_CUSTOM_ALARM_MP3) {
+        try {
+          if (!customAlarmEl) customAlarmEl = new Audio(CONFIG.CUSTOM_ALARM_MP3);
+          customAlarmEl.volume = 0.7;
+          customAlarmEl.play().catch(() => {});
+        } catch (e) {}
+        return;
+      }
+
+      if (!audioCtx) return;
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const start = audioCtx.currentTime + 0.08;
+        const shortDur = 0.28, gap = 0.19, longDur = 1.55;
+        let t = start;
+
+        const scheduleBlast = (at, dur) => {
+          [440, 554.37].forEach(freq => {
+            const osc = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.value = freq;
+            filter.type = 'lowpass';
+            filter.frequency.value = 1250;
+            gain.gain.setValueAtTime(0.001, at);
+            gain.gain.linearRampToValueAtTime(0.065, at + 0.02);
+            gain.gain.setValueAtTime(0.065, at + dur - 0.03);
+            gain.gain.linearRampToValueAtTime(0.001, at + dur);
+            osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(at); osc.stop(at + dur + 0.02);
+            alarmNodes.push(osc);
+          });
+        };
+
+        // SOLAS General Emergency Alarm: 7 short blasts + 1 long blast
+        for (let i = 0; i < 7; i++) {
+          scheduleBlast(t, shortDur);
+          t += shortDur + gap;
+        }
+        scheduleBlast(t + 0.12, longDur);
+      } catch (e) {}
+    }
+
+    /* =====================================================================
+       A-FRAME UI HELPERS & INPUT MODES
+       ===================================================================== */
+    function refreshRaycasters() {
+      [gazeReticle, mouseCursor].forEach(el => {
+        if (el && el.components && el.components.raycaster) {
+          el.components.raycaster.refreshObjects();
+        }
+      });
+    }
+
+    function applyInputMode() {
+      const useGaze = inVrMode || manualGazeMode;
+      gazeReticle.setAttribute('visible', useGaze ? 'true' : 'false');
+      gazeReticle.setAttribute('raycaster', 'objects', useGaze ? '.clickable' : '.disabled-gaze');
+      mouseCursor.setAttribute('raycaster', 'objects', inVrMode ? '.disabled-mouse' : '.clickable');
+      gazeBtn.textContent = manualGazeMode ? 'Gaze: ON' : 'Gaze: OFF';
+      gazeBtn.classList.toggle('active', manualGazeMode);
+      refreshRaycasters();
+    }
+
+    function clearUI() {
+      while (uiDynamic.firstChild) uiDynamic.removeChild(uiDynamic.firstChild);
+    }
+
+    function addText(val, pos, width, color, wrapCount, lineHeight) {
+      const t = document.createElement('a-text');
+      t.setAttribute('value', val);
+      t.setAttribute('position', pos);
+      t.setAttribute('width', String(width));
+      t.setAttribute('color', color || '#f8fafc');
+      t.setAttribute('align', 'center');
+      t.setAttribute('anchor', 'center');
+      if (wrapCount) t.setAttribute('wrap-count', String(wrapCount));
+      if (lineHeight) t.setAttribute('line-height', String(lineHeight));
+      uiDynamic.appendChild(t);
+      return t;
+    }
+
+    function addButton(label, pos, w, h, bgColor, hoverColor, onClick, textWrap) {
+      const btn = document.createElement('a-plane');
+      btn.setAttribute('position', pos);
+      btn.setAttribute('width', String(w));
+      btn.setAttribute('height', String(h));
+      btn.setAttribute('color', bgColor);
+      btn.setAttribute('material', 'shader: flat');
+      btn.classList.add('clickable');
+
+      const txt = document.createElement('a-text');
+      txt.setAttribute('value', label);
+      txt.setAttribute('position', '0 0 0.015');
+      txt.setAttribute('width', String(w * 0.92));
+      txt.setAttribute('wrap-count', String(textWrap || (w < 1.3 ? 19 : 44)));
+      txt.setAttribute('line-height', '52');
+      txt.setAttribute('align', 'center');
+      txt.setAttribute('anchor', 'center');
+      txt.setAttribute('color', '#ffffff');
+      btn.appendChild(txt);
+
+      btn.addEventListener('mouseenter', () => btn.setAttribute('color', hoverColor));
+      btn.addEventListener('mouseleave', () => btn.setAttribute('color', bgColor));
+      btn.addEventListener('click', () => {
+        if (locked) return;
+        locked = true;
+        setTimeout(() => { locked = false; }, 380);
+        onClick();
+      });
+
+      uiDynamic.appendChild(btn);
+      return btn;
+    }
+
+    /* =====================================================================
+       ENVIRONMENT & SCENE RENDERING
+       ===================================================================== */
+    function setEnvironment(sceneId, envMode) {
+      if (CONFIG.USE_360_PHOTOS && CONFIG.PHOTOS[sceneId]) {
+        envGalley.setAttribute('visible', 'false');
+        envCorridor.setAttribute('visible', 'false');
+        strobeRig.setAttribute('visible', 'false');
+        panoSky.setAttribute('src', CONFIG.PHOTOS[sceneId]);
+        panoSky.setAttribute('visible', 'true');
+        if (envMode === 'corridor') stopFireSound(); else startFireSound();
+        return;
+      }
+
+      panoSky.setAttribute('visible', 'false');
+      const fireGroup = document.getElementById('fire-group');
+
+      if (envMode === 'corridor') {
+        envGalley.setAttribute('visible', 'false');
+        envCorridor.setAttribute('visible', 'true');
+        strobeRig.setAttribute('visible', 'true');
+        stopFireSound();
+      } else {
+        envGalley.setAttribute('visible', 'true');
+        envCorridor.setAttribute('visible', 'false');
+        startFireSound();
+        if (envMode === 'galley_heavy') {
+          fireGroup.setAttribute('scale', '1.55 1.8 1.55');
+          heavySmoke.setAttribute('visible', 'true');
+          strobeRig.setAttribute('visible', 'true');
+          if (fireGain && !isMuted) fireGain.gain.value = 0.085;
+        } else {
+          fireGroup.setAttribute('scale', '1 1 1');
+          heavySmoke.setAttribute('visible', 'false');
+          strobeRig.setAttribute('visible', 'false');
+          if (fireGain && !isMuted) fireGain.gain.value = 0.055;
+        }
+      }
+    }
+
+    function loadScene(sceneId) {
+      const s = SCENES[sceneId];
+      if (!s) { showDebrief(); return; }
+
+      state.currentScene = sceneId;
+      if (typeof state.attempts[sceneId] !== 'number') {
+        state.attempts[sceneId] = 0;
+        state.wrongChoices[sceneId] = [];
+      }
+
+      hudStage.textContent = s.hud;
+      setEnvironment(sceneId, s.env);
+      uiPanel.setAttribute('visible', 'true');
+      clearUI();
+
+      // Header + Prompt
+      addText(s.label, '0 0.65 0.01', 2.25, '#94a3b8', 54);
+      addText(s.prompt, '0 0.39 0.01', 2.2, '#f8fafc', 45, 50);
+
+      // Choice Buttons
+      if (s.layout === 'grid') {
+        const coords = [
+          '-0.57 -0.02 0.01', '0.57 -0.02 0.01',
+          '-0.57 -0.37 0.01', '0.57 -0.37 0.01'
+        ];
+        s.options.forEach((opt, idx) => {
+          addButton(
+            opt.text, coords[idx], 1.07, 0.28,
+            '#1e293b', '#334155',
+            () => handleChoice(sceneId, opt), 20
+          );
+        });
+      } else {
+        const ys = [0.02, -0.26, -0.54];
+        s.options.forEach((opt, idx) => {
+          addButton(
+            opt.text, '0 ' + ys[idx] + ' 0.01', 2.2, 0.23,
+            '#1e293b', '#334155',
+            () => handleChoice(sceneId, opt), 44
+          );
+        });
+      }
+
+      // Scene 5 Alarm Playback & Replay Button
+      if (s.hasAlarmReplay) {
+        addButton(
+          'REPLAY ALARM: 7 SHORT + 1 LONG BLAST',
+          '0 -0.96 0.01', 1.85, 0.19,
+          '#b45309', '#d97706',
+          () => playGeneralAlarm(), 42
+        );
+        playGeneralAlarm();
+      } else {
+        stopGeneralAlarm();
+      }
+
+      setTimeout(refreshRaycasters, 60);
+    }
+
+    function handleChoice(sceneId, opt) {
+      state.attempts[sceneId] = (state.attempts[sceneId] || 0) + 1;
+      playFeedbackTone(opt.correct);
+
+      if (opt.correct) {
+        if (typeof state.firstTry[sceneId] !== 'boolean') {
+          state.firstTry[sceneId] = (state.attempts[sceneId] === 1);
+        }
+      } else {
+        state.wrongChoices[sceneId].push(opt.id);
+      }
+
+      clearUI();
+      const s = SCENES[sceneId];
+      addText(s.label, '0 0.65 0.01', 2.25, '#94a3b8', 54);
+      addText(
+        opt.correct ? 'CORRECT ACTION' : 'INCORRECT -- TRY AGAIN',
+        '0 0.42 0.01', 2.15, opt.correct ? '#4ade80' : '#f87171', 36
+      );
+      addText(opt.feedback, '0 0.08 0.01', 2.18, '#f1f5f9', 43, 52);
+
+      if (opt.correct) {
+        const isLast = !SCENES[sceneId + 1];
+        addButton(
+          isLast ? 'VIEW DEBRIEF SUMMARY ->' : 'CONTINUE TO SCENE ' + (sceneId + 1) + ' ->',
+          '0 -0.45 0.01', 1.9, 0.25,
+          '#15803d', '#16a34a',
+          () => loadScene(sceneId + 1), 38
+        );
+      } else {
+        addButton(
+          'TRY SCENE ' + sceneId + ' AGAIN',
+          '0 -0.45 0.01', 1.65, 0.25,
+          '#b91c1c', '#dc2626',
+          () => loadScene(sceneId), 34
+        );
+      }
+
+      if (s.hasAlarmReplay) {
+        addButton(
+          'REPLAY ALARM: 7 SHORT + 1 LONG BLAST',
+          '0 -0.96 0.01', 1.85, 0.19,
+          '#b45309', '#d97706',
+          () => playGeneralAlarm(), 42
+        );
+      }
+
+      setTimeout(refreshRaycasters, 60);
+    }
+
+    function showDebrief() {
+      stopGeneralAlarm();
+      stopFireSound();
+      if (vrScene.is('vr-mode')) {
+        try { vrScene.exitVR(); } catch (e) {}
+      }
+
+      const elapsedSec = Math.max(1, Math.round((Date.now() - state.startTime) / 1000));
+      let firstTryScore = 0;
+      const lines = [
+        'STCW Table A-VI/1-2 (FPFF) - Galley Fire Prototype Log',
+        'Participant Code: ' + state.pid,
+        'Duration: ' + elapsedSec + ' seconds'
+      ];
+
+      for (let i = 1; i <= 5; i++) {
+        if (state.firstTry[i]) firstTryScore++;
+        const wrongs = state.wrongChoices[i] && state.wrongChoices[i].length
+          ? ' | Wrong tried: ' + state.wrongChoices[i].join(', ')
+          : '';
+        lines.push('Scene ' + i + ': ' + (state.firstTry[i] ? '1st try' : 'Retry (' + state.attempts[i] + ' attempts)') + wrongs);
+      }
+      lines.splice(3, 0, 'First-Try Score: ' + firstTryScore + ' / 5');
+      lines.push('');
+      lines.push('Note: Prototype covers cognitive/procedural readiness only (no physical extinguisher handling or real-ship transfer claim).');
+
+      document.getElementById('summary-text').textContent = lines.join('\n');
+      document.getElementById('copy-status').textContent = '';
+      hudBar.classList.add('hidden');
+      uiPanel.setAttribute('visible', 'false');
+      endOverlay.classList.remove('hidden');
+    }
+
+    /* =====================================================================
+       LIGHTWEIGHT VISUAL FLICKER & STROBE ANIMATION
+       ===================================================================== */
+    let strobeOn = false;
+    setInterval(() => {
+      if (state.currentScene >= 1 && state.currentScene <= 4 && !CONFIG.USE_360_PHOTOS) {
+        const f1 = document.getElementById('flame1');
+        const f2 = document.getElementById('flame2');
+        const f3 = document.getElementById('flame3');
+        const fl = document.getElementById('fire-light');
+        if (f1 && f2 && f3) {
+          const j1 = 0.88 + Math.random() * 0.28;
+          const j2 = 0.84 + Math.random() * 0.34;
+          f1.setAttribute('scale', '1 ' + j1.toFixed(2) + ' 1');
+          f2.setAttribute('scale', '1 ' + j2.toFixed(2) + ' 1');
+          f3.setAttribute('scale', '1 ' + (0.85 + Math.random() * 0.3).toFixed(2) + ' 1');
+          if (fl) fl.setAttribute('intensity', (state.currentScene === 4 ? 2.1 : 1.45) + Math.random() * 0.55);
+        }
+      }
+      if (state.currentScene === 4 || state.currentScene === 5) {
+        strobeOn = !strobeOn;
+        strobeBulb.setAttribute('color', strobeOn ? '#ef4444' : '#450a0a');
+        strobeLight.setAttribute('intensity', strobeOn ? 1.8 : 0.2);
+      }
+    }, 180);
+
+    /* =====================================================================
+       CONTROLS & LIFECYCLE EVENTS
+       ===================================================================== */
+    function startScenario() {
+      const pidVal = document.getElementById('pid-input').value.trim();
+      state.pid = pidVal || 'Anonymous';
+      state.startTime = Date.now();
+      state.attempts = {};
+      state.wrongChoices = {};
+      state.firstTry = {};
+
+      initAudio();
+      startOverlay.classList.add('hidden');
+      endOverlay.classList.add('hidden');
+      hudBar.classList.remove('hidden');
+      applyInputMode();
+      loadScene(1);
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startScenario);
+    document.getElementById('restart-hud-btn').addEventListener('click', startScenario);
+    document.getElementById('restart-end-btn').addEventListener('click', startScenario);
+
+    gazeBtn.addEventListener('click', () => {
+      manualGazeMode = !manualGazeMode;
+      applyInputMode();
+    });
+
+    muteBtn.addEventListener('click', () => {
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? 'Audio: OFF' : 'Audio: ON';
+      if (fireGain) fireGain.gain.value = isMuted ? 0 : (state.currentScene === 4 ? 0.085 : 0.055);
+      if (isMuted) stopGeneralAlarm();
+    });
+
+    document.getElementById('copy-btn').addEventListener('click', () => {
+      const txt = document.getElementById('summary-text').textContent;
+      const status = document.getElementById('copy-status');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt)
+          .then(() => { status.textContent = 'Copied to clipboard.'; })
+          .catch(() => { status.textContent = 'Copy blocked by browser -- select and copy the text box above.'; });
+      } else {
+        status.textContent = 'Select and copy the summary text above.';
+      }
+    });
+
+    vrScene.addEventListener('enter-vr', () => {
+      inVrMode = true;
+      applyInputMode();
+    });
+    vrScene.addEventListener('exit-vr', () => {
+      inVrMode = false;
+      applyInputMode();
+    });
+  </script>
+</body>
+</html>
